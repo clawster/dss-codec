@@ -15,8 +15,8 @@ struct Cli {
     #[arg(short = 'O', long)]
     output_file: Option<PathBuf>,
 
-    /// Output format
-    #[arg(short = 'f', long, default_value = "wav")]
+    /// Output format (only WAV is supported)
+    #[arg(short = 'f', long, default_value = "wav", value_parser = ["wav"], ignore_case = true)]
     format: String,
 
     /// Output sample rate (default: native)
@@ -90,6 +90,15 @@ fn main() {
             make_output_path(input_path, cli.output_dir.as_deref(), &cli.format)
         };
 
+        if let Some(source) = overwritten_input(&output_path, &cli.input) {
+            eprintln!(
+                "Error: output {} would overwrite input {}",
+                output_path.display(),
+                source.display()
+            );
+            std::process::exit(1);
+        }
+
         if !cli.quiet {
             eprintln!(
                 "{}: {}",
@@ -155,6 +164,18 @@ fn resolve_password(cli_password: Option<&str>) -> Option<Vec<u8>> {
         .or_else(|| env::var("DSS_CODEC_PASSWORD").ok().map(|value| value.into_bytes()))
 }
 
+/// Return the input file that writing to `output` would destroy, if any.
+///
+/// Paths are canonicalized so that relative paths and symlinks are caught. An
+/// output that does not exist yet cannot be an input.
+fn overwritten_input<'a>(output: &Path, inputs: &'a [PathBuf]) -> Option<&'a Path> {
+    let output = output.canonicalize().ok()?;
+    inputs
+        .iter()
+        .find(|input| input.canonicalize().is_ok_and(|input| input == output))
+        .map(PathBuf::as_path)
+}
+
 fn make_output_path(input: &Path, output_dir: Option<&Path>, ext: &str) -> PathBuf {
     let stem = input.file_stem().unwrap_or_default();
     let filename = format!("{}.{}", stem.to_string_lossy(), ext);
@@ -211,7 +232,8 @@ fn print_info(path: &Path, _quiet: bool) {
 
 #[cfg(test)]
 mod tests {
-    use super::{make_decrypt_output_path, resolve_password};
+    use super::{make_decrypt_output_path, overwritten_input, resolve_password, Cli};
+    use clap::Parser;
     use std::env;
     use std::path::PathBuf;
 
@@ -235,6 +257,30 @@ mod tests {
         unsafe {
             env::remove_var("DSS_CODEC_PASSWORD");
         }
+    }
+
+    #[test]
+    fn format_only_accepts_wav() {
+        assert!(Cli::try_parse_from(["dss-decode", "-f", "wav", "a.ds2"]).is_ok());
+        assert!(Cli::try_parse_from(["dss-decode", "-f", "ds2", "a.ds2"]).is_err());
+    }
+
+    #[test]
+    fn overwritten_input_detects_same_file_through_other_paths() {
+        let dir = env::temp_dir().join(format!("dss_codec_overwrite_{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
+        let input = dir.join("a.ds2");
+        std::fs::write(&input, b"source").unwrap();
+        let inputs = [input.clone()];
+
+        assert_eq!(overwritten_input(&input, &inputs), Some(input.as_path()));
+        assert_eq!(
+            overwritten_input(&dir.join("sub/../a.ds2"), &inputs),
+            Some(input.as_path())
+        );
+        assert_eq!(overwritten_input(&dir.join("a.wav"), &inputs), None);
+
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

@@ -54,7 +54,7 @@ dss-decode --decrypt --password 1234 recording.DS2
 | Flag | Description | Default |
 |------|-------------|---------|
 | `-O, --output-file` | Output file path (single input) | `<input>.wav` |
-| `-f, --format` | Output format | `wav` |
+| `-f, --format` | Output format (only `wav`) | `wav` |
 | `-r, --rate` | Output sample rate in Hz | Native rate |
 | `-b, --bits` | Bit depth: 16, 24, or 32 | 16 |
 | `-c, --channels` | 1 (mono) or 2 (stereo) | 1 |
