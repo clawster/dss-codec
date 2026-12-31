@@ -2,13 +2,13 @@ use crate::codec::ds2_qp::Ds2QpDecoder;
 use crate::codec::ds2_sp::Ds2SpDecoder;
 use crate::codec::dss_sp::DssSpDecoder;
 use crate::codec::grundig_sp::GrundigSpDecoder;
-use crate::crypto::ds2_encrypted::{EncryptedDs2BlockDecryptor, ENCRYPTED_MAGIC};
+use crate::crypto::ds2_encrypted::{ENCRYPTED_MAGIC, EncryptedDs2BlockDecryptor};
 use crate::demux::ds2::{
-    demux_ds2, detect_ds2_audio_start, DemuxedDs2, Ds2QpStreamDemuxer, Ds2SpStreamDemuxer,
+    DemuxedDs2, Ds2QpStreamDemuxer, Ds2SpStreamDemuxer, demux_ds2, detect_ds2_audio_start,
 };
 use crate::demux::dss::DssSpStreamDemuxer;
 use crate::demux::grundig::GrundigSpStreamDemuxer;
-use crate::demux::{detect_format, detect_format_in_prefix, AudioFormat};
+use crate::demux::{AudioFormat, detect_format, detect_format_in_prefix};
 use crate::error::{DecodeError, Result};
 
 pub struct StreamingDecoder {
@@ -212,8 +212,9 @@ impl StreamingDecoder {
             }
             AudioFormat::GrundigSp => {
                 let header_blocks = self.prebuffer[0];
-                self.demuxer =
-                    Some(ActiveDemuxer::Grundig(GrundigSpStreamDemuxer::new(header_blocks)));
+                self.demuxer = Some(ActiveDemuxer::Grundig(GrundigSpStreamDemuxer::new(
+                    header_blocks,
+                )));
                 self.decoder = Some(ActiveDecoder::Grundig(Box::default()));
             }
         }
@@ -452,8 +453,12 @@ impl Default for StreamingDecoder {
 }
 
 fn is_plain_prefix(bytes: &[u8]) -> bool {
-    matches!(bytes.get(..4), Some(b"\x03ds2") | Some(b"\x01ds2") | Some(b"\x07ds2"))
-        || (bytes.len() >= 4 && bytes[1..4] == *b"dss" && (bytes[0] == 2 || bytes[0] == 3 || bytes[0] == 6))
+    matches!(
+        bytes.get(..4),
+        Some(b"\x03ds2") | Some(b"\x01ds2") | Some(b"\x07ds2")
+    ) || (bytes.len() >= 4
+        && bytes[1..4] == *b"dss"
+        && (bytes[0] == 2 || bytes[0] == 3 || bytes[0] == 6))
 }
 
 #[cfg(test)]
