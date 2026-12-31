@@ -351,6 +351,7 @@ pub enum DemuxedDs2 {
 }
 
 pub(crate) struct Ds2SpStreamDemuxer {
+    header_size: usize,
     header_complete: bool,
     block_buf: Vec<u8>,
     stream_buf: Vec<u8>,
@@ -361,8 +362,10 @@ pub(crate) struct Ds2SpStreamDemuxer {
 }
 
 impl Ds2SpStreamDemuxer {
-    pub(crate) fn new() -> Self {
+    /// `header_size` is the audio start found by `detect_ds2_audio_start`.
+    pub(crate) fn new(header_size: usize) -> Self {
         Self {
+            header_size,
             header_complete: false,
             block_buf: Vec::new(),
             stream_buf: Vec::new(),
@@ -378,11 +381,11 @@ impl Ds2SpStreamDemuxer {
         let mut offset = 0;
 
         if !self.header_complete {
-            let needed = DS2_HEADER_SIZE.saturating_sub(self.block_buf.len());
+            let needed = self.header_size.saturating_sub(self.block_buf.len());
             let take = needed.min(data.len());
             self.block_buf.extend_from_slice(&data[..take]);
             offset += take;
-            if self.block_buf.len() < DS2_HEADER_SIZE {
+            if self.block_buf.len() < self.header_size {
                 return Ok(frames);
             }
             self.header_complete = true;
@@ -559,7 +562,7 @@ mod tests {
             _ => panic!("expected DS2 SP packets"),
         };
 
-        let mut demuxer = Ds2SpStreamDemuxer::new();
+        let mut demuxer = Ds2SpStreamDemuxer::new(DS2_HEADER_SIZE);
         let mut actual = Vec::new();
         for chunk in data.chunks(137) {
             actual.extend(demuxer.push(chunk).unwrap());

@@ -3,7 +3,9 @@ use crate::codec::ds2_sp::Ds2SpDecoder;
 use crate::codec::dss_sp::DssSpDecoder;
 use crate::codec::grundig_sp::GrundigSpDecoder;
 use crate::crypto::ds2_encrypted::{EncryptedDs2BlockDecryptor, ENCRYPTED_MAGIC};
-use crate::demux::ds2::{demux_ds2, DemuxedDs2, Ds2QpStreamDemuxer, Ds2SpStreamDemuxer};
+use crate::demux::ds2::{
+    demux_ds2, detect_ds2_audio_start, DemuxedDs2, Ds2QpStreamDemuxer, Ds2SpStreamDemuxer,
+};
 use crate::demux::dss::DssSpStreamDemuxer;
 use crate::demux::grundig::GrundigSpStreamDemuxer;
 use crate::demux::{detect_format, detect_format_in_prefix, AudioFormat};
@@ -200,7 +202,8 @@ impl StreamingDecoder {
                 self.decoder = Some(ActiveDecoder::Dss(Box::default()));
             }
             AudioFormat::Ds2Sp => {
-                self.demuxer = Some(ActiveDemuxer::Ds2Sp(Ds2SpStreamDemuxer::new()));
+                let header_size = detect_ds2_audio_start(&self.prebuffer);
+                self.demuxer = Some(ActiveDemuxer::Ds2Sp(Ds2SpStreamDemuxer::new(header_size)));
                 self.decoder = Some(ActiveDecoder::Ds2Sp(Ds2SpDecoder::new()));
             }
             AudioFormat::Ds2Qp | AudioFormat::Ds2Qp7 => {
