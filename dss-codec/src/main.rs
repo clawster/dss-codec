@@ -2,7 +2,7 @@ use clap::Parser;
 use dss_codec::output::OutputConfig;
 use dss_codec::EncryptionInfo;
 use std::env;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Parser)]
 #[command(name = "dss-decode", about = "Decode DSS/DS2 audio files")]
@@ -155,7 +155,7 @@ fn resolve_password(cli_password: Option<&str>) -> Option<Vec<u8>> {
         .or_else(|| env::var("DSS_CODEC_PASSWORD").ok().map(|value| value.into_bytes()))
 }
 
-fn make_output_path(input: &PathBuf, output_dir: Option<&std::path::Path>, ext: &str) -> PathBuf {
+fn make_output_path(input: &Path, output_dir: Option<&Path>, ext: &str) -> PathBuf {
     let stem = input.file_stem().unwrap_or_default();
     let filename = format!("{}.{}", stem.to_string_lossy(), ext);
     if let Some(dir) = output_dir {
@@ -165,7 +165,7 @@ fn make_output_path(input: &PathBuf, output_dir: Option<&std::path::Path>, ext: 
     }
 }
 
-fn make_decrypt_output_path(input: &PathBuf, output_dir: Option<&std::path::Path>) -> PathBuf {
+fn make_decrypt_output_path(input: &Path, output_dir: Option<&Path>) -> PathBuf {
     let stem = input.file_stem().unwrap_or_default();
     let ext = input.extension().and_then(|ext| ext.to_str()).unwrap_or("bin");
     let filename = format!("{}.decrypted.{}", stem.to_string_lossy(), ext);
@@ -176,7 +176,7 @@ fn make_decrypt_output_path(input: &PathBuf, output_dir: Option<&std::path::Path
     }
 }
 
-fn print_info(path: &PathBuf, _quiet: bool) {
+fn print_info(path: &Path, _quiet: bool) {
     match dss_codec::inspect_file(path) {
         Ok(info) => match info.encryption {
             EncryptionInfo::None => println!(
