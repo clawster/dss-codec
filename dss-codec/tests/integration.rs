@@ -180,3 +180,30 @@ fn test_decode_grundig_digta7_qp7_regression() {
     }
     assert_eq!(hash, 0x0c0aa0026493baa9);
 }
+
+/// Decode through the public streaming API in chunks of `chunk_size` bytes.
+fn decode_streamed(data: &[u8], chunk_size: usize) -> (dss_codec::demux::AudioFormat, Vec<f64>) {
+    let mut decoder = dss_codec::streaming::StreamingDecoder::new();
+    let mut samples = Vec::new();
+    for chunk in data.chunks(chunk_size) {
+        samples.extend(decoder.push(chunk).unwrap());
+    }
+    samples.extend(decoder.finish().unwrap());
+    (decoder.format().unwrap(), samples)
+}
+
+#[test]
+fn test_streaming_qp_matches_batch_for_any_chunk_size() {
+    let qp7 = include_bytes!("fixtures/grundig_digta7_qp7.ds2").to_vec();
+    let encrypted = include_bytes!("fixtures/encrypted_aes128.ds2");
+    let qp = dss_codec::decrypt_to_bytes(encrypted, Some(b"1234")).unwrap();
+
+    for data in [qp7, qp] {
+        let expected = dss_codec::decode_to_buffer(&data).unwrap();
+        for chunk_size in [100, 1000, 2000, 4096] {
+            let (format, samples) = decode_streamed(&data, chunk_size);
+            assert_eq!(format, expected.format, "chunk size {chunk_size}");
+            assert!(samples == expected.samples, "chunk size {chunk_size}");
+        }
+    }
+}

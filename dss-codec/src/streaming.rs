@@ -6,7 +6,7 @@ use crate::crypto::ds2_encrypted::{EncryptedDs2BlockDecryptor, ENCRYPTED_MAGIC};
 use crate::demux::ds2::{demux_ds2, DemuxedDs2, Ds2QpStreamDemuxer, Ds2SpStreamDemuxer};
 use crate::demux::dss::DssSpStreamDemuxer;
 use crate::demux::grundig::GrundigSpStreamDemuxer;
-use crate::demux::{detect_format, AudioFormat};
+use crate::demux::{detect_format, detect_format_in_prefix, AudioFormat};
 use crate::error::{DecodeError, Result};
 
 pub struct StreamingDecoder {
@@ -69,7 +69,7 @@ impl StreamingDecoder {
 
         if self.format.is_none() {
             self.prebuffer.extend_from_slice(bytes);
-            if !self.try_initialize()? {
+            if !self.try_initialize(detect_format_in_prefix)? {
                 return Ok(Vec::new());
             }
 
@@ -91,7 +91,7 @@ impl StreamingDecoder {
                 return Ok(Vec::new());
             }
 
-            if self.try_initialize()? {
+            if self.try_initialize(detect_format)? {
                 let buffered = std::mem::take(&mut self.prebuffer);
                 let mut samples = self.push_active(&buffered)?;
                 samples.extend(self.finish_active()?);
@@ -131,7 +131,7 @@ impl StreamingDecoder {
                 return Ok(Vec::new());
             }
 
-            if self.try_initialize()? {
+            if self.try_initialize(detect_format)? {
                 let buffered = std::mem::take(&mut self.prebuffer);
                 let mut samples = self.push_active(&buffered)?;
                 samples.extend(self.finish_active_lenient()?);
@@ -168,8 +168,10 @@ impl StreamingDecoder {
         self.format.map(|fmt| fmt.native_sample_rate())
     }
 
-    fn try_initialize(&mut self) -> Result<bool> {
-        if let Some(format) = detect_format(&self.prebuffer) {
+    /// Pick the codec from the buffered data. `detect` is `detect_format_in_prefix`
+    /// while more input may follow and `detect_format` once the input is complete.
+    fn try_initialize(&mut self, detect: fn(&[u8]) -> Option<AudioFormat>) -> Result<bool> {
+        if let Some(format) = detect(&self.prebuffer) {
             self.initialize_for_format(format);
             return Ok(true);
         }

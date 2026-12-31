@@ -8,6 +8,7 @@ use crate::error::{DecodeError, Result};
 const DS2_HEADER_SIZE: usize = 0x600;
 const DS2_BLOCK_SIZE: usize = 512;
 const DS2_BLOCK_HEADER_SIZE: usize = 6;
+const DS2_AUDIO_SCAN_LIMIT: usize = 0x10000;
 const DSS_SP_PACKET_SIZE: usize = 42;
 const DS2_QP_FRAME_SIZE: usize = 56;
 const DS2_QP7_PACKET_SHORT_SIZE: usize = 12;
@@ -48,7 +49,7 @@ pub(crate) fn detect_ds2_audio_start(data: &[u8]) -> usize {
     let scan_end = data
         .len()
         .saturating_sub(DS2_BLOCK_HEADER_SIZE)
-        .min(0x10000);
+        .min(DS2_AUDIO_SCAN_LIMIT);
     let mut best_start = None;
     let mut best_score = 0usize;
 
@@ -97,6 +98,37 @@ pub(crate) fn detect_ds2_format_type(data: &[u8], header_size: usize) -> u8 {
         }
     }
     0
+}
+
+/// Determine the format type from the first bytes of a DS2 file.
+///
+/// Returns `None` until the answer can no longer change as more data arrives:
+/// the audio start must be settled and a complete block carrying frames must
+/// be present. When this returns a value, `detect_ds2_audio_start` and
+/// `detect_ds2_format_type` give the same result for the prefix as they do for
+/// the whole file.
+pub(crate) fn detect_ds2_format_type_in_prefix(data: &[u8]) -> Option<u8> {
+    let header_size = detect_ds2_audio_start(data);
+    if data.first() == Some(&0x07) {
+        // A run of four audio blocks ends the scan early. Otherwise a better
+        // candidate may still follow until the whole scan window is present.
+        let run = data
+            .get(header_size..)?
+            .chunks(DS2_BLOCK_SIZE)
+            .take(4)
+            .filter(|block| is_ds2_audio_block_header(block))
+            .count();
+        if run < 4 && data.len() < DS2_AUDIO_SCAN_LIMIT + 16 * DS2_BLOCK_SIZE {
+            return None;
+        }
+    }
+
+    data.get(header_size..)?
+        .as_chunks::<DS2_BLOCK_SIZE>()
+        .0
+        .iter()
+        .find(|block| block[2] > 0)
+        .map(|block| block[4])
 }
 
 /// Demux a DS2 file.
