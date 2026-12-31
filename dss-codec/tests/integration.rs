@@ -4,7 +4,9 @@ use std::path::Path;
 fn test_detect_ds2_sp() {
     let path = Path::new("../test_files/sample_sp.DS2");
     if !path.exists() {
-        eprintln!("Skipping: test file not found (place an SP-mode .DS2 file at test_files/sample_sp.DS2)");
+        eprintln!(
+            "Skipping: test file not found (place an SP-mode .DS2 file at test_files/sample_sp.DS2)"
+        );
         return;
     }
     let data = std::fs::read(path).unwrap();
@@ -16,7 +18,9 @@ fn test_detect_ds2_sp() {
 fn test_detect_ds2_qp() {
     let path = Path::new("../test_files/sample_qp.DS2");
     if !path.exists() {
-        eprintln!("Skipping: test file not found (place a QP-mode .DS2 file at test_files/sample_qp.DS2)");
+        eprintln!(
+            "Skipping: test file not found (place a QP-mode .DS2 file at test_files/sample_qp.DS2)"
+        );
         return;
     }
     let data = std::fs::read(path).unwrap();
@@ -216,7 +220,9 @@ fn make_ds2_sp_file(magic: &[u8; 4], audio_start: usize) -> Vec<u8> {
     for block in 0..6u32 {
         // 506 payload bytes hold just over 12 frames of 42/40 bytes.
         data.extend_from_slice(&[0x0f, 0x03, 12, 0xff, 0x00, 0xff]);
-        data.extend((0..506u32).map(|i| ((i + 506 * block).wrapping_mul(2_654_435_761) >> 24) as u8));
+        data.extend(
+            (0..506u32).map(|i| ((i + 506 * block).wrapping_mul(2_654_435_761) >> 24) as u8),
+        );
     }
     data
 }

@@ -1,6 +1,6 @@
 use clap::Parser;
-use dss_codec::output::OutputConfig;
 use dss_codec::EncryptionInfo;
+use dss_codec::output::OutputConfig;
 use std::env;
 use std::path::{Path, PathBuf};
 
@@ -103,7 +103,11 @@ fn main() {
         if !cli.quiet {
             eprintln!(
                 "{}: {}",
-                if cli.decrypt { "Decrypting" } else { "Decoding" },
+                if cli.decrypt {
+                    "Decrypting"
+                } else {
+                    "Decoding"
+                },
                 input_path.display()
             );
         }
@@ -188,7 +192,10 @@ fn make_output_path(input: &Path, output_dir: Option<&Path>, ext: &str) -> PathB
 
 fn make_decrypt_output_path(input: &Path, output_dir: Option<&Path>) -> PathBuf {
     let stem = input.file_stem().unwrap_or_default();
-    let ext = input.extension().and_then(|ext| ext.to_str()).unwrap_or("bin");
+    let ext = input
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .unwrap_or("bin");
     let filename = format!("{}.decrypted.{}", stem.to_string_lossy(), ext);
     if let Some(dir) = output_dir {
         dir.join(filename)
@@ -232,7 +239,7 @@ fn print_info(path: &Path, _quiet: bool) {
 
 #[cfg(test)]
 mod tests {
-    use super::{make_decrypt_output_path, overwritten_input, resolve_password, Cli};
+    use super::{Cli, make_decrypt_output_path, overwritten_input, resolve_password};
     use clap::Parser;
     use std::env;
     use std::path::PathBuf;

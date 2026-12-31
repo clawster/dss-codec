@@ -1,5 +1,5 @@
-pub mod dss;
 pub mod ds2;
+pub mod dss;
 pub mod grundig;
 
 use crate::demux::ds2::{
