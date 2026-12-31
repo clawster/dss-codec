@@ -67,7 +67,8 @@ fn main() {
         bit_depth: cli.bits,
         channels: cli.channels,
     };
-    let password = resolve_password(cli.password.as_deref());
+    let env_password = env::var("DSS_CODEC_PASSWORD").ok();
+    let password = resolve_password(cli.password.as_deref(), env_password.as_deref());
 
     for input_path in &cli.input {
         let output_path = if cli.decrypt {
@@ -157,11 +158,10 @@ fn main() {
     }
 }
 
-fn resolve_password(cli_password: Option<&str>) -> Option<Vec<u8>> {
+fn resolve_password(cli_password: Option<&str>, env_password: Option<&str>) -> Option<Vec<u8>> {
     cli_password
-        .map(str::as_bytes)
-        .map(|bytes| bytes.to_vec())
-        .or_else(|| env::var("DSS_CODEC_PASSWORD").ok().map(|value| value.into_bytes()))
+        .or(env_password)
+        .map(|password| password.as_bytes().to_vec())
 }
 
 /// Return the input file that writing to `output` would destroy, if any.
@@ -239,24 +239,19 @@ mod tests {
 
     #[test]
     fn resolve_password_prefers_cli_over_env() {
-        unsafe {
-            env::set_var("DSS_CODEC_PASSWORD", "env-secret");
-        }
-        assert_eq!(resolve_password(Some("cli-secret")), Some(b"cli-secret".to_vec()));
-        unsafe {
-            env::remove_var("DSS_CODEC_PASSWORD");
-        }
+        assert_eq!(
+            resolve_password(Some("cli-secret"), Some("env-secret")),
+            Some(b"cli-secret".to_vec())
+        );
     }
 
     #[test]
     fn resolve_password_falls_back_to_env() {
-        unsafe {
-            env::set_var("DSS_CODEC_PASSWORD", "env-secret");
-        }
-        assert_eq!(resolve_password(None), Some(b"env-secret".to_vec()));
-        unsafe {
-            env::remove_var("DSS_CODEC_PASSWORD");
-        }
+        assert_eq!(
+            resolve_password(None, Some("env-secret")),
+            Some(b"env-secret".to_vec())
+        );
+        assert_eq!(resolve_password(None, None), None);
     }
 
     #[test]
