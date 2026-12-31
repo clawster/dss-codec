@@ -92,11 +92,8 @@ pub fn demux_dss(data: &[u8]) -> Result<(Vec<Vec<u8>>, usize)> {
             stream.extend_from_slice(&payload[..cs]);
             pos += cs;
             // Find next non-empty block and record its swap state
-            for nbi in (bi + 1)..blocks.len() {
-                if blocks[nbi].frame_count > 0 {
-                    swap_reset_positions.insert(pos, (blocks[nbi].swap, true));
-                    break;
-                }
+            if let Some(next) = blocks[bi + 1..].iter().find(|b| b.frame_count > 0) {
+                swap_reset_positions.insert(pos, (next.swap, true));
             }
             skip_next_poff = false;
         } else if is_compact(blocks[bi].frame_count, poff) && bi + 1 < blocks.len() {

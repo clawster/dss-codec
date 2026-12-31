@@ -33,7 +33,7 @@ pub struct DecryptingDecoderStreamer {
 enum DecryptMode {
     Unknown,
     PassThrough,
-    Encrypted(EncryptedDs2BlockDecryptor),
+    Encrypted(Box<EncryptedDs2BlockDecryptor>),
 }
 
 enum ActiveDemuxer {
@@ -44,10 +44,10 @@ enum ActiveDemuxer {
 }
 
 enum ActiveDecoder {
-    Dss(DssSpDecoder),
+    Dss(Box<DssSpDecoder>),
     Ds2Sp(Ds2SpDecoder),
     Ds2Qp(Ds2QpDecoder),
-    Grundig(GrundigSpDecoder),
+    Grundig(Box<GrundigSpDecoder>),
 }
 
 impl StreamingDecoder {
@@ -195,7 +195,7 @@ impl StreamingDecoder {
             AudioFormat::DssSp => {
                 let version = self.prebuffer[0];
                 self.demuxer = Some(ActiveDemuxer::Dss(DssSpStreamDemuxer::new(version)));
-                self.decoder = Some(ActiveDecoder::Dss(DssSpDecoder::new()));
+                self.decoder = Some(ActiveDecoder::Dss(Box::default()));
             }
             AudioFormat::Ds2Sp => {
                 self.demuxer = Some(ActiveDemuxer::Ds2Sp(Ds2SpStreamDemuxer::new()));
@@ -209,7 +209,7 @@ impl StreamingDecoder {
                 let header_blocks = self.prebuffer[0];
                 self.demuxer =
                     Some(ActiveDemuxer::Grundig(GrundigSpStreamDemuxer::new(header_blocks)));
-                self.decoder = Some(ActiveDecoder::Grundig(GrundigSpDecoder::new()));
+                self.decoder = Some(ActiveDecoder::Grundig(Box::default()));
             }
         }
     }
@@ -341,7 +341,7 @@ impl DecryptStreamer {
                     let mut decryptor = EncryptedDs2BlockDecryptor::new(password);
                     let buffered = std::mem::take(&mut self.prebuffer);
                     let plain = decryptor.push(&buffered)?;
-                    self.mode = DecryptMode::Encrypted(decryptor);
+                    self.mode = DecryptMode::Encrypted(Box::new(decryptor));
                     return Ok(plain);
                 }
 

@@ -205,7 +205,7 @@ FFmpeg's built-in `dss_sp` decoder does **not** work for DS2 files. The Olympus 
 - [clap](https://crates.io/crates/clap) 4 — CLI argument parsing
 - [thiserror](https://crates.io/crates/thiserror) 2 — Error types
 - [hound](https://crates.io/crates/hound) 3 — WAV file I/O
-- [rubato](https://crates.io/crates/rubato) 0.16 — Sample rate conversion
+- [rubato](https://crates.io/crates/rubato) 5.2 — Sample rate conversion
 
 ## License
 
