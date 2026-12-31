@@ -23,7 +23,10 @@ pub fn demux_dss(data: &[u8]) -> Result<(Vec<Vec<u8>>, usize)> {
 
     let version = data[0] as usize;
     let header_size = version * DSS_BLOCK_SIZE;
-    let num_blocks = (data.len() - header_size) / DSS_BLOCK_SIZE;
+    let num_blocks = data.len().saturating_sub(header_size) / DSS_BLOCK_SIZE;
+    if num_blocks == 0 {
+        return Err(DecodeError::Truncated("DSS audio block".to_string()));
+    }
 
     let mut blocks = Vec::with_capacity(num_blocks);
     let mut total_frames: usize = 0;
@@ -478,6 +481,17 @@ mod tests {
         assert_eq!(total, 14);
         assert_eq!(frames.len(), 14);
         assert!(frames.iter().all(|f| f.len() == DSS_SP_FRAME_SIZE));
+    }
+
+    #[test]
+    fn test_dss_demux_without_complete_block_is_an_error() {
+        let mut data = vec![0u8; 3 * DSS_BLOCK_SIZE - 1];
+        data[0] = 2;
+        data[1..4].copy_from_slice(b"dss");
+        for len in [4, 100, 2 * DSS_BLOCK_SIZE, data.len()] {
+            let err = demux_dss(&data[..len]).unwrap_err();
+            assert!(matches!(err, DecodeError::Truncated(_)), "length {len}");
+        }
     }
 
     #[test]

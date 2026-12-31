@@ -142,6 +142,9 @@ pub fn demux_ds2(data: &[u8]) -> Result<DemuxedDs2> {
 
     let header_size = detect_ds2_audio_start(data);
     let num_blocks = data.len().saturating_sub(header_size) / DS2_BLOCK_SIZE;
+    if num_blocks == 0 {
+        return Err(DecodeError::Truncated("DS2 audio block".to_string()));
+    }
     let format_type = detect_ds2_format_type(data, header_size);
 
     let mut total_frames: usize = 0;
@@ -588,6 +591,17 @@ mod tests {
         assert_eq!(total, 14);
         assert_eq!(packets.len(), 14);
         assert!(packets.iter().all(|p| p.len() == DSS_SP_PACKET_SIZE));
+    }
+
+    #[test]
+    fn test_ds2_demux_without_complete_block_is_an_error() {
+        let data = make_ds2_file(0, 1, 0x10);
+        for len in [4, DS2_HEADER_SIZE, data.len() - 1] {
+            assert!(matches!(
+                demux_ds2(&data[..len]),
+                Err(DecodeError::Truncated(_))
+            ));
+        }
     }
 
     #[test]
