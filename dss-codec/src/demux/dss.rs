@@ -514,7 +514,11 @@ mod tests {
             for _ in 0..1 + random(12) {
                 let frame_count = [0, 0, 1, 5, 11, 12, 12, 13, 14][random(9) as usize];
                 // Mostly plausible offsets, sometimes any value.
-                let byte1 = if random(8) == 0 { random(256) } else { random(25) };
+                let byte1 = if random(8) == 0 {
+                    random(256)
+                } else {
+                    random(25)
+                };
                 data.extend_from_slice(&make_dss_block(
                     random(2) as u8,
                     byte1 as u8,

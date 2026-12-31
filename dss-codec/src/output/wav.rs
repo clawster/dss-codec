@@ -61,7 +61,8 @@ mod tests {
     #[test]
     fn bit_depths_share_the_same_level() {
         let samples = [0.0, 16384.0, -16384.0, 0.5, 40000.0, -40000.0];
-        let path = std::env::temp_dir().join(format!("dss_codec_levels_{}.wav", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("dss_codec_levels_{}.wav", std::process::id()));
 
         write_wav(&path, &samples, 16000, 16, 1).unwrap();
         let mut reader = hound::WavReader::open(&path).unwrap();
